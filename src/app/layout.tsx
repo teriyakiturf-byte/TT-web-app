@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Providers from "@/components/Providers";
 import Footer from "@/components/Footer";
+import BottomNav from "@/components/BottomNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -44,8 +45,11 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased bg-cream text-charcoal">
         <Providers>
-          {children}
-          <Footer />
+          <div className="pb-[72px] md:pb-0">
+            {children}
+            <Footer />
+          </div>
+          <BottomNav />
         </Providers>
       </body>
     </html>
