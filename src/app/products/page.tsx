@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Lock, CheckCircle } from "lucide-react";
+import { Lock } from "lucide-react";
 import Nav from "@/components/Nav";
 import { useUserState } from "@/hooks/useUserState";
 
@@ -495,29 +495,27 @@ const SEASON_PILLS: { value: Season | "all"; label: string }[] = [
   { value: "fall", label: "Fall" },
 ];
 
-const SEASON_TAG_STYLES: Record<Season, string> = {
-  spring: "bg-[#D8F3DC] text-[#1B4332]",
-  summer: "bg-[#FEF9C3] text-[#854D0E]",
-  fall: "bg-[#FFF0EB] text-[#9A3412]",
+// Field Console category badge styles — covers all six categories:
+// pre-emergent, weed-control, fertilizer, insect (insect-control),
+// fungicide, soil (soil-amendment).
+const CATEGORY_STYLES: Record<Category, string> = {
+  "pre-emergent": "bg-orange-tt/10 text-orange-tt",
+  "weed-control": "bg-orange-tt/10 text-orange-tt",
+  fertilizer: "bg-lime/10 text-forest",
+  "insect-control": "bg-orange-tt/10 text-orange-tt",
+  fungicide: "bg-amber-tt/10 text-amber-tt",
+  "soil-amendment": "bg-lime/10 text-forest",
 };
 
-const CATEGORY_BADGE_STYLES: Record<Category, string> = {
-  "pre-emergent": "bg-[#FFF0EB] text-[#F4631E]",
-  "weed-control": "bg-[#FFF0EB] text-[#F4631E]",
-  fertilizer: "bg-[#D8F3DC] text-[#1B4332]",
-  "insect-control": "bg-[#FEF9C3] text-[#854D0E]",
-  fungicide: "bg-[#EDE9FE] text-[#6D28D9]",
-  "soil-amendment": "bg-[#F0FDF4] text-[#166534]",
-};
+/* ── Budget Alternatives ── */
+// Maps a product id to a lower-cost alternative. Wired into the card so a
+// "💡 budget pick" hint renders when an entry exists. Empty until data is added.
+interface BudgetAlt {
+  budget: string;
+  savings: string;
+}
 
-const CATEGORY_BORDER: Record<Category, string> = {
-  "pre-emergent": "border-l-[3px] border-l-[#F4631E]",
-  "weed-control": "border-l-[3px] border-l-[#F4631E]",
-  fertilizer: "border-l-[3px] border-l-[#52B788]",
-  "insect-control": "border-l-[3px] border-l-[#D97706]",
-  fungicide: "border-l-[3px] border-l-[#7C3AED]",
-  "soil-amendment": "border-l-[3px] border-l-[#16A34A]",
-};
+const budgetAlternatives: Record<string, BudgetAlt> = {};
 
 /* ── Helpers ── */
 
@@ -543,26 +541,29 @@ export default function ProductsPage() {
       <Nav />
 
       <main className="mx-auto max-w-4xl px-4 py-8">
-        {/* Header */}
-        <div className="pb-5 mb-5 border-b-2 border-border">
-          <h1 className="font-display text-hero text-forest text-center">
-            KC Lawn Care Products
+        {/* Header — Field Console */}
+        <div className="rounded-[16px] bg-[var(--forest-deep)] px-5 py-6 mb-5">
+          <div className="font-montserrat font-extrabold text-[10px] uppercase tracking-[0.14em] text-lime mb-2">
+            Product Recommendations · Zone 6a KC
+          </div>
+          <h1 className="font-montserrat font-black text-[28px] text-white leading-[1.05] mb-2">
+            What Teriyaki T actually uses.
           </h1>
-          <p className="text-sm text-muted text-center mt-2 max-w-lg mx-auto">
-            Products tested for Zone 6a &middot; KC clay soil &middot; Quantities calculated for your lawn
+          <p className="font-dm text-[14px] text-[var(--text-muted)]">
+            All 18 products tested on KC clay soil · Sized for your lawn · Affiliate links support the channel.
           </p>
         </div>
 
         {/* Category filter tabs */}
-        <div className="mt-8 flex gap-1 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
+        <div className="flex gap-[5px] overflow-x-auto pb-2 mb-4 -mx-4 px-4 scrollbar-hide">
           {CATEGORY_TABS.map((tab) => (
             <button
               key={tab.value}
               onClick={() => setActiveCategory(tab.value)}
-              className={`whitespace-nowrap rounded-lg px-4 py-2 font-mono text-xs uppercase tracking-wider transition-colors ${
+              className={`flex-shrink-0 px-3 py-[7px] rounded-full font-montserrat font-extrabold text-[10px] cursor-pointer whitespace-nowrap transition-all ${
                 activeCategory === tab.value
-                  ? "border-b-2 border-lime text-forest font-medium"
-                  : "text-muted hover:text-charcoal"
+                  ? "bg-[var(--forest)] text-white"
+                  : "bg-[var(--border-cream)] text-[#7a8a7e]"
               }`}
             >
               {tab.label}
@@ -589,21 +590,15 @@ export default function ProductsPage() {
 
         {/* Upgrade nudge for guest/free */}
         {!isPaid && (
-          <div className="mt-6 mb-6 rounded-xl border border-border border-l-4 border-l-orange bg-white px-5 py-4">
-            <div className="flex items-center gap-2 mb-1">
-              <Lock size={16} className="text-orange" />
-              <span className="font-display text-xl text-forest uppercase">
-                See Exact Quantities for Your Lawn
-              </span>
-            </div>
-            <p className="text-[13px] text-muted">
-              Unlock your plan to see product amounts calculated for your specific lawn size.
-            </p>
+          <div className="bg-[var(--forest)] rounded-[12px] px-[14px] py-[12px] flex items-center justify-between mb-4">
+            <span className="text-[12px] text-[var(--lime-soft)]">
+              Unlock exact quantities calculated for your lawn size.
+            </span>
             <Link
               href="/plan"
-              className="mt-3 block w-full text-center rounded-xl bg-orange px-5 py-2.5 font-display text-sm text-white uppercase tracking-wider hover:bg-orange/90 transition-colors"
+              className="bg-orange-tt text-white font-montserrat font-extrabold text-[11px] px-3 py-2 rounded-[8px] whitespace-nowrap"
             >
-              Unlock Full Plan -- $67 &rarr;
+              Unlock -- $67 &rarr;
             </Link>
           </div>
         )}
@@ -619,125 +614,87 @@ export default function ProductsPage() {
             </p>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
             {filtered.map((product) => (
               <div
                 key={product.id}
-                className={`rounded-xl border border-border bg-white p-4 flex items-center gap-4 transition-all duration-150 hover:shadow-[0_4px_16px_rgba(27,67,50,0.1)] hover:border-lime ${CATEGORY_BORDER[product.category]}`}
+                className="bg-white border border-[var(--border-cream)] rounded-[16px] p-[14px] mb-[10px]"
               >
-                {/* Product image */}
-                <div className="flex items-center justify-center w-[120px] min-w-[120px] h-[120px] rounded-lg overflow-hidden bg-cream flex-shrink-0">
-                  <img
-                    src={`/products/${product.id}.jpg`}
-                    alt={product.name}
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      target.src = "/products/placeholder.svg";
-                    }}
-                    className="w-full h-full object-contain object-center"
-                  />
+                {/* category + in-task badges */}
+                <div className="flex items-center gap-[7px] flex-wrap mb-2">
+                  <span
+                    className={`text-[10px] font-montserrat font-extrabold px-2 py-[3px] rounded-[6px] tracking-[0.04em] ${CATEGORY_STYLES[product.category]}`}
+                  >
+                    {product.subcategory} &middot; {product.season}
+                  </span>
+                  {product.taskIds.length > 0 && (
+                    <span className="text-[10px] font-bold px-2 py-[3px] rounded-[6px] bg-[var(--border-cream)] text-forest">
+                      &#10003; In task list
+                    </span>
+                  )}
                 </div>
 
-                {/* Card content */}
-                <div className="flex flex-col flex-1 min-w-0">
-
-                {/* Top row: subcategory badge + season tag */}
-                <div className="flex items-center justify-between mb-3">
-                  <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${CATEGORY_BADGE_STYLES[product.category]}`}>
-                    {product.subcategory}
-                  </span>
-                  <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${SEASON_TAG_STYLES[product.season]}`}>
-                    {product.season}
-                  </span>
-                </div>
-
-                {/* Product name */}
-                <h3 className="font-display text-lg text-forest leading-tight mb-2">
+                {/* name */}
+                <div className="font-montserrat font-black text-[15px] text-charcoal mb-[5px] leading-snug">
                   {product.name}
-                </h3>
+                </div>
 
-                {/* Description */}
-                <p className="text-[13px] text-muted leading-relaxed flex-1 mb-3">
+                {/* description */}
+                <div className="font-dm text-[12px] text-[#6a7a6e] leading-relaxed mb-[10px]">
                   {product.description}
-                </p>
+                </div>
 
-                {/* Task linkage */}
-                {product.taskIds.length > 0 && (
-                  <div className="flex items-center gap-1 mb-3">
-                    <CheckCircle size={12} className="text-lime" />
-                    <span className="font-mono text-[11px] text-lime">
-                      In your task checklist
-                    </span>
-                  </div>
-                )}
-
-                {/* Quantity section */}
-                {product.coverageType === "calculated" ? (
-                  <div className="rounded-lg bg-cream border border-border px-3 py-2 flex items-center justify-between my-3">
-                    {!isPaid ? (
-                      <>
-                        <span className="font-mono text-[10px] text-muted uppercase tracking-wide">
-                          For your lawn
-                        </span>
-                        <span className="flex items-center gap-1 font-mono text-xs text-muted">
-                          <Lock size={12} />
-                          Unlock to calculate
-                        </span>
-                      </>
+                {/* qty row — keep existing lock/unlock logic */}
+                <div className="flex justify-between items-center bg-[var(--border-cream)]/40 rounded-[8px] px-[10px] py-[8px] mb-[10px]">
+                  <span className="text-[11px] font-bold text-[#7a8a7e]">
+                    {product.coverageType === "calculated" ? "Your quantity" : "Coverage"}
+                  </span>
+                  {product.coverageType === "calculated" ? (
+                    !isPaid ? (
+                      <span className="flex items-center gap-1 text-[12px] font-bold text-[#7a8a7e]">
+                        <Lock size={12} />
+                        Unlock to calculate
+                      </span>
                     ) : lawnSqft ? (
-                      <>
-                        <span className="font-mono text-[10px] text-forest uppercase tracking-wide">
-                          For your {lawnSqft.toLocaleString()} sq ft
-                        </span>
-                        <span className="font-display text-xl text-lime">
-                          {calcQty(lawnSqft, product.labelRate!)} {product.unit}
-                        </span>
-                      </>
+                      <span className="font-montserrat font-black text-[15px] text-lime">
+                        {calcQty(lawnSqft, product.labelRate!)} {product.unit}
+                      </span>
                     ) : (
-                      <>
-                        <span className="font-mono text-[10px] text-muted uppercase tracking-wide">
-                          Quantity
-                        </span>
-                        <Link
-                          href="/onboarding?step=3"
-                          className="font-mono text-xs text-lime hover:text-forest transition-colors"
-                        >
-                          Add your lawn size &rarr;
-                        </Link>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <div className="rounded-lg bg-cream border border-border px-3 py-2 flex items-center justify-between my-3">
-                    <span className="font-mono text-[10px] text-muted uppercase tracking-wide">
-                      Coverage
-                    </span>
-                    <span className="font-mono text-xs text-forest">
+                      <Link
+                        href="/onboarding?step=3"
+                        className="text-[12px] font-bold text-forest hover:text-lime transition-colors"
+                      >
+                        Add your lawn size &rarr;
+                      </Link>
+                    )
+                  ) : (
+                    <span className="text-[12px] font-semibold text-forest">
                       {product.coverageNote}
                     </span>
-                  </div>
-                )}
+                  )}
+                </div>
 
-                {/* Where to buy */}
-                <div className="flex flex-wrap gap-2 mt-auto pt-1">
-                  {product.whereToBuy.map((source) => (
+                {/* affiliate links — keep all hrefs */}
+                <div className="flex gap-[7px] flex-wrap">
+                  {product.whereToBuy.map((store) => (
                     <a
-                      key={source.store}
-                      href={source.url}
+                      key={store.store}
+                      href={store.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1 rounded-full text-xs transition-colors ${
-                        source.primary
-                          ? "bg-forest text-white hover:bg-forest/90 px-3.5 py-1.5"
-                          : "bg-transparent text-muted border border-border hover:bg-cream px-3.5 py-1.5"
-                      }`}
+                      className="font-montserrat font-extrabold text-[11px] text-forest bg-[var(--border-cream)]/60 border border-[var(--border-cream)] px-3 py-[7px] rounded-[8px] transition-all active:scale-[0.97]"
                     >
-                      <ExternalLink size={10} />
-                      {source.store}
+                      {store.store} &rarr;
                     </a>
                   ))}
                 </div>
-                </div>
+
+                {/* budget alt — if in budgetAlternatives map */}
+                {budgetAlternatives[product.id] && (
+                  <div className="text-[11px] font-semibold text-forest bg-lime/10 border border-lime/20 rounded-[7px] px-[10px] py-[7px] mt-2">
+                    &#128161; {budgetAlternatives[product.id].budget} &middot; {budgetAlternatives[product.id].savings}
+                  </div>
+                )}
               </div>
             ))}
           </div>
