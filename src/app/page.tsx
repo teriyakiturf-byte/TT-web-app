@@ -41,9 +41,21 @@ export default function LandingPage() {
     <>
       <Nav userState="guest" />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        {/* Hero — static, in initial HTML */}
-        <section className="text-center">
+      {/* Hero — Field Console cream card */}
+      <section
+        style={{
+          background:
+            "radial-gradient(140% 110% at 50% -5%, #244d38 0%, #0f2a1f 58%)",
+        }}
+        className="flex flex-col items-center px-5 pt-16 pb-10 min-h-screen"
+      >
+        {/* TT mark */}
+        <div className="w-[52px] h-[52px] rounded-[16px] bg-lime flex items-center justify-center font-bebas text-[28px] text-forest-deep mb-[22px] shadow-[0_0_32px_rgba(82,183,136,0.42),0_0_0_7px_rgba(82,183,136,0.09)]">
+          TT
+        </div>
+
+        {/* Hero card */}
+        <div className="w-full max-w-[390px] bg-cream rounded-[24px] px-[20px] py-[22px] shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] mb-4">
           {/* Geographic identity badge (F2) — left-aligned, above the fold */}
           <div className="flex justify-start mb-3">
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold text-white bg-[#F4631E]">
@@ -51,7 +63,13 @@ export default function LandingPage() {
             </span>
           </div>
 
-          <h1 className="font-display text-hero text-forest">
+          {/* Zone pill — static display */}
+          <div className="inline-flex items-center gap-[6px] font-montserrat font-extrabold text-[10px] uppercase tracking-[0.1em] text-forest bg-forest/7 border border-forest/14 px-[10px] py-1 rounded-full mb-[14px]">
+            <span className="w-[6px] h-[6px] rounded-full bg-lime inline-block" />
+            Zone 6a · Olathe, KS
+          </div>
+
+          <h1 className="font-montserrat font-black text-[20px] text-charcoal leading-[1.15] mb-[18px]">
             Your neighbor&apos;s lawn isn&apos;t better than yours because they work harder.
             <br />
             It&apos;s because they know something about Zone 6a clay soil that you don&apos;t. Yet.
@@ -70,8 +88,24 @@ export default function LandingPage() {
           <div className="mt-2">
             <ZipHook />
           </div>
-        </section>
+        </div>
 
+        {/* Static topic chips — display only */}
+        <div className="flex flex-wrap gap-2 justify-center mb-4">
+          {["when to fertilize", "how much seed", "clay drainage", "mow height"].map(
+            (chip) => (
+              <span
+                key={chip}
+                className="text-[12px] font-semibold text-lime-soft border border-lime-soft/28 px-3 py-[6px] rounded-full bg-white/4 whitespace-nowrap"
+              >
+                {chip}
+              </span>
+            )
+          )}
+        </div>
+      </section>
+
+      <main className="mx-auto max-w-3xl px-4 py-8">
         {/* Value prop cards — static HTML, no JS needed */}
         <section className="mt-16 grid gap-4 md:grid-cols-3">
           <div className="rounded-xl border border-border bg-white p-5">

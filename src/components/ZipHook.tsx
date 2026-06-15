@@ -154,14 +154,29 @@ export default function ZipHook() {
 
   return (
     <div>
-      <div className="mx-auto max-w-xs">
+      <div className="mx-auto max-w-xs flex items-center gap-[10px] bg-white border-[1.5px] border-forest/15 rounded-[13px] px-[15px] py-[13px]">
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 17 17"
+          fill="none"
+          className="flex-shrink-0"
+        >
+          <circle cx="7" cy="7" r="5.5" stroke="#9ab0a0" strokeWidth="2" />
+          <path
+            d="M11.5 11.5L15 15"
+            stroke="#9ab0a0"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
         <input
           type="text"
           inputMode="numeric"
           value={zip}
           onChange={(e) => handleZipChange(e.target.value)}
           placeholder="Enter ZIP code"
-          className="w-full rounded-xl border-2 border-border bg-white px-4 py-3 text-center font-mono text-lg text-charcoal placeholder:text-muted/50 focus:border-lime focus:outline-none transition-colors"
+          className="w-full px-4 py-3 text-center font-mono text-lg text-charcoal placeholder:text-muted/50 focus:outline-none transition-colors"
         />
       </div>
 
