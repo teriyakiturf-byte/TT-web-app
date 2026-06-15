@@ -435,6 +435,7 @@ export default function ChecklistPage() {
                       quantity={formatQuantity(lawnSqft, task.labelRate)}
                       dueDate={task.dueRange ?? task.dueDate}
                       isComplete={task.isComplete}
+                      taskType={task.taskType}
                       complianceBadges={task.complianceBadges}
                       onToggle={() => toggleTask(task.id)}
                     />

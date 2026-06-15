@@ -56,11 +56,7 @@ export default function KCComplianceBadge({ type }: KCComplianceBadgeProps) {
   if (!cfg) return null;
 
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full ${cfg.bg} px-2 py-0.5 ${
-        cfg.font ?? "font-mono"
-      } text-[10px] ${cfg.color}`}
-    >
+    <span className="inline-flex items-center gap-1 bg-lime/10 text-lime border border-lime/20 font-montserrat font-extrabold text-[9px] uppercase tracking-[0.1em] px-2 py-[3px] rounded-[5px]">
       {cfg.icon}
       {cfg.text}
     </span>

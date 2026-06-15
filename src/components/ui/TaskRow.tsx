@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import KCComplianceBadge from "./KCComplianceBadge";
 import BudgetOption from "./BudgetOption";
 import { getBudgetAlternative } from "@/lib/budgetAlternatives";
-import type { ComplianceBadgeType } from "@/types";
+import type { ComplianceBadgeType, LawnTask } from "@/types";
 
 interface TaskRowProps {
   taskName: string;
@@ -15,8 +15,43 @@ interface TaskRowProps {
   isComplete: boolean;
   isLocked?: boolean;
   isFree?: boolean;
+  /** Task category — drives the left-edge status dot color. */
+  taskType?: LawnTask["taskType"];
   complianceBadges?: ComplianceBadgeType[];
   onToggle: () => void;
+}
+
+// Category → status-dot color. Keyed by every category label the plan can use,
+// so the map stays complete even though taskType currently has three values.
+const CATEGORY_COLORS: Record<string, string> = {
+  "pre-emergent": "#F4631E",
+  "weed-control": "#F4631E",
+  "weed-pest": "#F4631E",
+  fertilizer: "#52B788",
+  mechanical: "#4A90D9",
+  aeration: "#4A90D9",
+  overseeding: "#4A90D9",
+  mowing: "#4A90D9",
+  fungicide: "#E09B1A",
+  insect: "#E09B1A",
+};
+const DEFAULT_CATEGORY_COLOR = "#8aad96";
+
+const MONTH_INDEX: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+};
+
+// Parse the first "Mon DD" token out of a due-date / window label, e.g.
+// "Mar 15 – Apr 1" → Mar 15. Returns null for non-date windows
+// (e.g. "When grass hits 4″"), which simply makes the task non-urgent.
+function parseDeadline(label: string): Date | null {
+  const match = label.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2})/);
+  if (!match) return null;
+  const month = MONTH_INDEX[match[1].toLowerCase()];
+  if (month === undefined) return null;
+  const now = new Date();
+  return new Date(now.getFullYear(), month, parseInt(match[2], 10));
 }
 
 export default function TaskRow({
@@ -28,76 +63,66 @@ export default function TaskRow({
   isComplete,
   isLocked,
   isFree,
+  taskType,
   complianceBadges,
   onToggle,
 }: TaskRowProps) {
   const budgetAlt = getBudgetAlternative(productName);
 
+  const categoryColor = CATEGORY_COLORS[taskType ?? ""] ?? DEFAULT_CATEGORY_COLOR;
+
+  // Urgent: deadline within the next 14 days AND not yet complete.
+  const deadline = parseDeadline(dueDate);
+  const daysToDeadline = deadline
+    ? (deadline.getTime() - Date.now()) / 86_400_000
+    : Infinity;
+  const isUrgent = !isComplete && daysToDeadline >= 0 && daysToDeadline <= 14;
+
   return (
     <div
-      className={`flex items-start gap-3 rounded-lg border border-border bg-white px-4 py-3 transition-opacity ${
-        isComplete ? "opacity-50" : ""
-      }`}
+      className={`flex items-start gap-[10px] bg-[var(--panel)] border border-[var(--border-dark)] rounded-[14px] px-[14px] py-[13px] mb-[10px] cursor-pointer transition-all duration-150 ${
+        isUrgent ? "border-orange-tt/30 bg-orange-tt/5" : ""
+      } ${isComplete ? "opacity-60" : ""}`}
     >
-      {isFree ? (
-        <span
-          title="Unlock to track your progress"
-          className="mt-0.5 flex h-5 w-5 flex-shrink-0 cursor-not-allowed items-center justify-center rounded border-2 border-border bg-cream"
-        >
-          <Lock size={10} color="#6B7B70" />
-        </span>
-      ) : (
-        <button
-          onClick={onToggle}
-          disabled={isLocked}
-          className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 transition-colors ${
-            isComplete
-              ? "border-lime bg-lime text-white"
-              : "border-border hover:border-lime"
-          }`}
-          aria-label={isComplete ? "Mark incomplete" : "Mark complete"}
-        >
-          {isComplete && <Check size={12} strokeWidth={3} />}
-        </button>
-      )}
+      <div
+        className="w-2 h-2 rounded-full flex-shrink-0 mt-[5px]"
+        style={{ background: categoryColor }}
+      />
 
       <div className="flex-1 min-w-0">
-        <p
-          className={`text-sm font-medium ${
-            isComplete ? "line-through text-muted" : "text-charcoal"
-          }`}
-        >
+        <div className="font-montserrat font-extrabold text-[13px] text-[var(--text-dark)] mb-[2px] leading-snug">
           {taskName}
-        </p>
-        {plainDescription && (
-          <p className="text-xs text-gray-500 leading-relaxed mt-0.5">
-            {plainDescription}
-          </p>
-        )}
-        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-          <p className="font-mono text-xs text-forest">{productName}</p>
-          {budgetAlt && (
-            <span className="bg-[#F4631E] text-white text-xs font-bold px-2 py-0.5 rounded-full">
-              RECOMMENDED
-            </span>
-          )}
+        </div>
+        <div className="text-[11px] text-[var(--text-muted)] mb-[3px] font-dm">
+          {productName} · {dueDate}
         </div>
 
-        <div className="flex items-center gap-2 mt-1 flex-wrap">
+        {plainDescription && (
+          <div className="text-[11px] text-[var(--text-muted)] mb-[3px] font-dm leading-relaxed">
+            {plainDescription}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap">
           {isLocked ? (
-            <span className="inline-flex items-center gap-1 font-mono text-xs text-muted">
-              <Lock size={12} /> Unlock to see quantities →
+            <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] font-dm">
+              <Lock size={11} /> Unlock to see quantities →
             </span>
           ) : (
-            <span className="font-mono text-xs text-lime font-medium">
+            <span className="text-[11px] text-lime font-semibold font-dm">
               {quantity}
             </span>
           )}
-          <span className="font-mono text-[10px] text-muted">{dueDate}</span>
+          {budgetAlt && (
+            <span className="bg-orange-tt text-white text-[9px] font-montserrat font-extrabold uppercase tracking-[0.1em] px-2 py-[3px] rounded-[5px]">
+              Recommended
+            </span>
+          )}
         </div>
 
         {budgetAlt && <BudgetOption alt={budgetAlt} />}
 
+        {/* compliance badges — render logic preserved, styling in KCComplianceBadge */}
         {complianceBadges && complianceBadges.length > 0 && (
           <div className="flex gap-1 mt-1.5 flex-wrap">
             {complianceBadges.map((badge) => (
@@ -106,6 +131,28 @@ export default function TaskRow({
           </div>
         )}
       </div>
+
+      {isFree ? (
+        <span
+          title="Unlock to track your progress"
+          className="w-[26px] h-[26px] rounded-full border-2 border-orange-tt/30 flex items-center justify-center flex-shrink-0 cursor-not-allowed bg-[var(--panel)]/80 backdrop-blur-[2px]"
+        >
+          <Lock size={11} className="text-orange-tt" />
+        </span>
+      ) : (
+        <button
+          onClick={onToggle}
+          disabled={isLocked}
+          aria-label={isComplete ? "Mark incomplete" : "Mark complete"}
+          className={`w-[26px] h-[26px] rounded-full border-2 flex items-center justify-center text-[12px] flex-shrink-0 transition-all bg-white cursor-pointer ${
+            isComplete
+              ? "bg-lime border-lime text-forest-deep font-black"
+              : "border-[var(--border-cream)] text-[var(--text-muted)]"
+          }`}
+        >
+          {isComplete ? "✓" : "○"}
+        </button>
+      )}
     </div>
   );
 }
