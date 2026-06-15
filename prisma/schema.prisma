@@ -37,6 +37,7 @@ model User {
   purchases Purchase[]
   multiPropertyWaitlist MultiPropertyWaitlist[]
   fertilizerWaitlist FertilizerWaitlist[]
+  taskCompletions TaskCompletion[]
 }
 
 model Account {
@@ -134,4 +135,21 @@ model MultiPropertyWaitlist {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([email])
+}
+
+// ─── Custom: Per-user task completion state ────────────────────
+// Persists which plan/checklist tasks a user has marked complete so the
+// state survives across sessions and devices. One row per (user, task);
+// absence of a row means "not complete".
+
+model TaskCompletion {
+  id          String   @id @default(cuid())
+  userId      String
+  taskId      String
+  completedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
+  @@index([userId])
 }

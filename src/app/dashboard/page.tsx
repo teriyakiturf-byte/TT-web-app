@@ -31,6 +31,10 @@ import {
   seasonToastMessage,
   formatTaskQuantity as formatQuantity,
 } from "@/lib/planTasks";
+import {
+  fetchCompletedTaskIds,
+  saveTaskCompletion,
+} from "@/lib/taskCompletionsApi";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -47,12 +51,33 @@ export default function DashboardPage() {
     subMessage?: string;
   } | null>(null);
 
-  // Persist completions to localStorage
+  // Persist completions to localStorage (instant local fallback / offline cache)
   useEffect(() => {
     const completions: Record<string, boolean> = {};
     tasks.forEach((t) => { completions[t.id] = t.isComplete; });
     localStorage.setItem(TASK_COMPLETIONS_KEY, JSON.stringify(completions));
   }, [tasks]);
+
+  // Hydrate completion state from Supabase — the cross-session/device source
+  // of truth. Falls back to the localStorage state above when signed out or
+  // offline (GET returns 401 / network error).
+  useEffect(() => {
+    let cancelled = false;
+    fetchCompletedTaskIds()
+      .then((ids) => {
+        if (cancelled) return;
+        const completed = new Set(ids);
+        setTasks((prev) =>
+          prev.map((t) => ({ ...t, isComplete: completed.has(t.id) }))
+        );
+      })
+      .catch(() => {
+        /* keep localStorage fallback */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Route protection: guest → /, free → /plan, paid → stay
   if (!loading && !isPaid && typeof window !== "undefined") {
@@ -91,16 +116,35 @@ export default function DashboardPage() {
     tasks.filter((t) => !t.isComplete && t.labelRate > 0).map((t) => t.productName)
   ).size;
 
-  function toggleTask(taskId: string) {
+  async function toggleTask(taskId: string) {
+    const current = tasks.find((t) => t.id === taskId);
+    if (!current) return;
+    const nextComplete = !current.isComplete;
+
+    // 1. Optimistically toggle in local state immediately.
     const updated = tasks.map((t) =>
-      t.id === taskId ? { ...t, isComplete: !t.isComplete } : t
+      t.id === taskId ? { ...t, isComplete: nextComplete } : t
     );
     setTasks(updated);
 
     // Fire the season-progress feedback toast only when marking complete.
-    const toggled = updated.find((t) => t.id === taskId);
-    if (toggled?.isComplete) {
+    if (nextComplete) {
       setCompletionToast(seasonToastMessage(computeSeasonProgress(updated)));
+    }
+
+    // 2. Persist to Supabase.
+    try {
+      await saveTaskCompletion(taskId, nextComplete);
+    } catch {
+      // 3. Revert the optimistic update on failure.
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskId ? { ...t, isComplete: !nextComplete } : t
+        )
+      );
+      if (nextComplete) setCompletionToast(null);
+      // 4. Surface the failure.
+      setToast({ type: "error", message: "Couldn't save — try again" });
     }
   }
 
@@ -126,14 +170,28 @@ export default function DashboardPage() {
     }
   }
 
-  function handleSkip() {
-    if (heroTask) {
+  async function handleSkip() {
+    if (!heroTask) return;
+    const skipped = heroTask;
+
+    // Skipping marks the task complete — optimistic update first.
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === skipped.id ? { ...t, isComplete: true } : t
+      )
+    );
+
+    try {
+      await saveTaskCompletion(skipped.id, true);
+      setToast({ type: "success", message: `Skipped: ${skipped.name}` });
+    } catch {
+      // Revert on failure.
       setTasks((prev) =>
         prev.map((t) =>
-          t.id === heroTask.id ? { ...t, isComplete: true } : t
+          t.id === skipped.id ? { ...t, isComplete: false } : t
         )
       );
-      setToast({ type: "success", message: `Skipped: ${heroTask.name}` });
+      setToast({ type: "error", message: "Couldn't save — try again" });
     }
   }
 
