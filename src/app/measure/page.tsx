@@ -2,18 +2,26 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import Nav from "@/components/Nav";
 import LawnMeasurementMap from "@/components/LawnMeasurementMap";
 import CreateAccountModal from "@/components/CreateAccountModal";
+import ToastNotification from "@/components/ui/ToastNotification";
 import { useUserState } from "@/hooks/useUserState";
 import { calculateSavings } from "@/types";
+import type { ToastType } from "@/types";
 
 export default function MeasurePage() {
   const router = useRouter();
-  const { isGuest, markFree } = useUserState();
+  const { update: updateSession } = useSession();
+  const { isGuest, isPaid, markFree } = useUserState();
   const [sqft, setSqft] = useState("");
   const [measured, setMeasured] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(
+    null
+  );
   const savings = sqft ? calculateSavings(Number(sqft)) : null;
 
   function handleManualSubmit(e: React.FormEvent) {
@@ -21,15 +29,64 @@ export default function MeasurePage() {
     if (sqft) setMeasured(true);
   }
 
-  function handleSaveCta() {
-    // Save sqft to localStorage regardless
+  async function handleSaveCta() {
+    // Save sqft to localStorage regardless — keeps the value around for guests
+    // who haven't created an account yet, and as a fallback for useUserState.
     if (sqft) localStorage.setItem("tt_sqft", sqft);
 
     if (isGuest) {
       setShowModal(true);
-    } else {
-      // Already has account — go straight to plan
-      router.push("/plan");
+      return;
+    }
+
+    // Logged-in user: persist sqFt to their profile via the existing profile
+    // route, then surface the refreshed savings estimate and re-sync the
+    // session so the dashboard MetricsBar pills repaint with the new value.
+    const sqFtNum = Number(sqft);
+    if (!sqFtNum || saving) return;
+    setSaving(true);
+
+    try {
+      const res = await fetch("/api/user/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lawnSqft: sqFtNum }),
+      });
+
+      if (!res.ok) {
+        setSaving(false);
+        setToast({
+          type: "error",
+          message: "Couldn't save your lawn size — please try again.",
+        });
+        return;
+      }
+
+      // Savings range, rounded to the nearest $10 — mirrors the derived pill in
+      // MetricsBar so the toast and the pill always agree.
+      const lo = Math.round((sqFtNum * 0.14) / 10) * 10;
+      const hi = Math.round((sqFtNum * 0.19) / 10) * 10;
+      setToast({
+        type: "success",
+        message: `Savings estimate updated — $${lo.toLocaleString()}–$${hi.toLocaleString()}/yr`,
+      });
+
+      // Re-read the JWT (the auth callback reloads lawnSqft from the DB) and
+      // revalidate the route so MetricsBar's sqFt + savings pills pick up the
+      // new value — the savings pill transitions out of its dashed pending state.
+      await updateSession();
+      router.refresh();
+
+      // Land the user on the page that actually renders MetricsBar so the
+      // freshly calculated savings pill is the first thing they see.
+      const target = isPaid ? "/dashboard" : "/plan";
+      setTimeout(() => router.push(target), 1300);
+    } catch {
+      setSaving(false);
+      setToast({
+        type: "error",
+        message: "Couldn't save your lawn size — please try again.",
+      });
     }
   }
 
@@ -137,9 +194,14 @@ export default function MeasurePage() {
 
             <button
               onClick={handleSaveCta}
-              className="block w-full text-center rounded-xl bg-orange px-6 py-3 font-display text-lg text-white uppercase tracking-wider hover:bg-orange/90 transition-colors"
+              disabled={saving}
+              className="block w-full text-center rounded-xl bg-orange px-6 py-3 font-display text-lg text-white uppercase tracking-wider hover:bg-orange/90 transition-colors disabled:opacity-60"
             >
-              {isGuest ? "Save This Measurement — Create Free Account →" : "Save & See My Plan →"}
+              {isGuest
+                ? "Save This Measurement — Create Free Account →"
+                : saving
+                  ? "Saving…"
+                  : "Save & See My Plan →"}
             </button>
           </div>
         )}
@@ -152,6 +214,14 @@ export default function MeasurePage() {
         entryPoint="measurement"
         prefillData={{ lawnSqft: sqft ? Number(sqft) : undefined }}
       />
+
+      {toast && (
+        <ToastNotification
+          type={toast.type}
+          message={toast.message}
+          onDismiss={() => setToast(null)}
+        />
+      )}
     </>
   );
 }
