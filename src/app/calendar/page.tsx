@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import MetricsBar from "@/components/MetricsBar";
+import TaskDetailPanel from "@/components/TaskDetailPanel";
+import { TASK_COMPLETIONS_KEY, loadTaskCompletions } from "@/lib/planTasks";
 import { useUserState } from "@/hooks/useUserState";
 import { useWeather } from "@/hooks/useWeather";
 import type { MilestoneStatus } from "@/types";
@@ -201,6 +203,37 @@ export default function CalendarPage() {
   );
   const [selectedTask, setSelectedTask] = useState<CalendarTask | null>(null);
 
+  // Completion state is persisted app-wide in localStorage (shared with the
+  // dashboard + checklist). Hydrate the saved map on mount, then write the
+  // merged set back on every change so other pages' completions are preserved.
+  const [completedTaskIds, setCompletedTaskIds] = useState<string[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const saved = loadTaskCompletions();
+    setCompletedTaskIds(Object.keys(saved).filter((id) => saved[id]));
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const map: Record<string, boolean> = {};
+    completedTaskIds.forEach((id) => {
+      map[id] = true;
+    });
+    localStorage.setItem(TASK_COMPLETIONS_KEY, JSON.stringify(map));
+  }, [completedTaskIds, hydrated]);
+
+  function handleMarkComplete(taskId: string, completed: boolean) {
+    setCompletedTaskIds((prev) =>
+      completed
+        ? prev.includes(taskId)
+          ? prev
+          : [...prev, taskId]
+        : prev.filter((id) => id !== taskId)
+    );
+  }
+
   // Route protection — identical pattern to the other paid-only pages
   // (dashboard, checklist, milestones): guest → /, free → /plan.
   if (!loading && !isPaid && typeof window !== "undefined") {
@@ -332,14 +365,16 @@ export default function CalendarPage() {
                   {cellTasks.length > 0 && (
                     <div className="mt-0.5 space-y-0.5">
                       {cellTasks.map((task) => (
-                        <div
+                        <button
                           key={task.id}
-                          className="rounded px-1 text-[8px] leading-[1.4] text-white truncate"
+                          type="button"
+                          onClick={() => setSelectedTask(task)}
+                          className="block w-full rounded px-1 text-[8px] leading-[1.4] text-white truncate text-left cursor-pointer transition-opacity hover:opacity-80"
                           style={{ background: categoryColor(task.category) }}
                           title={task.name}
                         >
                           {task.name}
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -366,13 +401,14 @@ export default function CalendarPage() {
                   .filter(Boolean)
                   .join(" · ");
                 const isSelected = selectedTask?.id === task.id;
+                const isDone = completedTaskIds.includes(task.id);
                 return (
                   <button
                     key={task.id}
                     onClick={() => setSelectedTask(task)}
                     className={`w-full text-left flex items-start gap-[10px] bg-[var(--panel)] border border-[var(--border-dark)] rounded-[14px] px-[14px] py-[13px] mb-[10px] cursor-pointer transition-all duration-150 ${
                       isSelected ? "ring-2 ring-lime" : ""
-                    }`}
+                    } ${isDone ? "opacity-60" : ""}`}
                   >
                     <div
                       className="w-2 h-2 rounded-full flex-shrink-0 mt-[5px]"
@@ -387,11 +423,15 @@ export default function CalendarPage() {
                         {task.recurring ? ` · ${task.recurring}` : ""}
                       </div>
                     </div>
-                    {task.milestone && (
+                    {isDone ? (
+                      <span className="shrink-0 bg-lime text-forest-deep text-[9px] font-montserrat font-extrabold uppercase tracking-[0.1em] px-2 py-[3px] rounded-[5px]">
+                        Done ✓
+                      </span>
+                    ) : task.milestone ? (
                       <span className="shrink-0 bg-orange-tt text-white text-[9px] font-montserrat font-extrabold uppercase tracking-[0.1em] px-2 py-[3px] rounded-[5px]">
                         Milestone
                       </span>
-                    )}
+                    ) : null}
                   </button>
                 );
               })}
@@ -492,6 +532,13 @@ export default function CalendarPage() {
           </Link>
         </div>
       </main>
+
+      <TaskDetailPanel
+        task={selectedTask}
+        onClose={() => setSelectedTask(null)}
+        onMarkComplete={handleMarkComplete}
+        completedTaskIds={completedTaskIds}
+      />
     </>
   );
 }
